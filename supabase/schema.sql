@@ -32,21 +32,18 @@ create table if not exists public.sync_history (
 -- every repeat sync of the same month fails with SQLSTATE 23505.
 
 -- ---------------------------------------------------------------------------
--- Row level security  *** NOT YET ENABLED ***
+-- Row level security  *** ENABLED ***
 -- ---------------------------------------------------------------------------
 --
--- Both tables currently report rls_enabled = false, so anyone holding the anon
--- key (which is public - it ships inside the JS bundle) can read, insert,
--- update and delete every row.
+-- Enabled on 2026-12-05. Both tables report relrowsecurity = true and are gated
+-- by these policies, all granted to anon and authenticated:
 --
--- The app has no sign-in, so simply enabling RLS would break it: with RLS on and
--- no policies, every query returns zero rows and every write is rejected.
+--   shift_overrides : SELECT, INSERT, UPDATE, DELETE
+--   sync_history    : SELECT, INSERT, UPDATE
+--                     (no DELETE policy - deliberate. The app never removes sync
+--                     records, so the browser has no way to delete them.)
 --
--- Choose one of these two paths.
---
--- Path A - single-user app, keep it simple: enable RLS but allow anonymous
--- access explicitly. This documents the intent and stops future tables from
--- being silently exposed, without changing behaviour today.
+-- Reproduced here for reference; these already exist in the project.
 --
 --   alter table public.shift_overrides enable row level security;
 --   alter table public.sync_history    enable row level security;
@@ -67,12 +64,25 @@ create table if not exists public.sync_history (
 --   create policy "public update history" on public.sync_history
 --       for update to anon, authenticated using (true) with check (true);
 --
+-- BE CLEAR ABOUT WHAT THIS BUYS. It does not restrict access: every policy is
+-- `using (true)`, and the anon key is public because it is compiled into the JS
+-- bundle. Anyone who finds the site can still read and rewrite the rota. What
+-- it gives you is an explicit, auditable declaration of intent rather than two
+-- wide-open tables, and it stops a future table from being exposed by accident.
+--
+-- Verified on 2026-12-05 as the `anon` role, i.e. the same path the browser
+-- takes: insert (201), upsert existing (200), custom-time save (200), range
+-- select (200), reset/delete (200), and the sync_history upsert doing
+-- insert (201) then update (200) on repeat syncs.
+--
+-- The real security upgrade is Path B below.
+--
 -- Path B - shared/multi-device with real accounts: add a `user_id uuid
 -- references auth.users` column, turn on Supabase Auth, change the primary key
--- to (user_id, shift_date), and write policies that compare user_id to
--- auth.uid(). This is the correct end state but it is a larger change and it
--- would also require the sync-to-icloud edge function to scope its queries by
--- user.
+-- to (user_id, shift_date) and the sync_history constraint to (user_id, year,
+-- month), and write policies that compare user_id to auth.uid(). The
+-- sync-to-icloud edge function would then need to scope its queries by user too,
+-- so this is a coordinated change, not a dashboard-only one.
 
 -- ---------------------------------------------------------------------------
 -- Useful indexes

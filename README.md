@@ -103,8 +103,11 @@ safe, but the old hashes are only cleaned up on a version bump.
 See [`supabase/schema.sql`](supabase/schema.sql) for the table definitions and the
 security notes.
 
-> **Known outstanding issue:** row level security is currently **disabled** on both
-> `shift_overrides` and `sync_history`. Anyone with the anon key (which ships in
-> the JS bundle) can read, insert, update and delete every row. The app has no
-> sign-in, so RLS cannot simply be switched on without adding policies — the two
-> options are spelled out in `supabase/schema.sql`.
+RLS is enabled on both tables (`shift_overrides`: select/insert/update/delete,
+`sync_history`: select/insert/update — no delete, deliberately). Note that the
+policies are `using (true)` for `anon`, and the anon key is public because it
+ships in the bundle: this declares intent and keeps future tables from being
+exposed by accident, but it does **not** stop anyone who finds the site from
+rewriting the rota. Locking it down properly means real accounts (`user_id` +
+`auth.uid()` policies), which also requires the `sync-to-icloud` function to scope
+its queries per user.
