@@ -89,6 +89,24 @@ a custom shift cannot keep stale times behind the preset label.
 "Reset to rota" deletes the row, which makes the day fall back to the generated
 pattern.
 
+### The month grid
+
+Each cell shows the date, a coloured chip with the shift label, and the shift's
+**start** time only. Seven columns on a phone leaves roughly 45px per day, which
+cannot hold `06:30-13:30` without wrapping onto two ragged lines, so the full
+ranges live in the legend under the grid. `dayStartTime` trims the range;
+`dayTimes` keeps it for the day sheet and the cell's `aria-label`.
+
+Cells are flat white and the chip carries the colour. Tinting every working day
+amber made the loudest ink mark the *majority* of the month. A day that differs
+from the rota gets a small grey dot rather than a blue one, so it cannot be
+confused with today's badge.
+
+The legend is a reference, not just a key: it lists every pickable shift with its
+hours. A dot per shift could not be read at all when several shifts share a
+colour, which is why the palette carries extra hues (`sky`, `cyan`, `fuchsia`,
+`indigo`) beyond the original eight.
+
 ### Shift types
 
 `shift_definitions` holds the shift types offered in the picker and drawn on the
@@ -102,10 +120,10 @@ once a shift exists, and lets you change everything else:
 
 | Field                     | Effect                                                  |
 | ------------------------- | ------------------------------------------------------- |
-| `label`                   | Short text in the day cell (`M`, `AL`, `D1`)             |
+| `label`                   | Short text in the cell chip (`M`, `AL`, `D1`); `-` renders as `Off` |
 | `start_time`/`end_time`   | Shown under the label, and the times iCloud is given     |
 | `colour`                  | Palette key for the cell chip and the legend             |
-| `is_work`                 | Whether the day gets the work-day tint                   |
+| `is_work`                 | Whether the day counts as work (`isWorkShift`); not a cell tint |
 | `is_active`               | `false` retires it: hidden from the picker, history kept |
 
 Deleting is guarded rather than blocked: a shift the rota or any day still uses is

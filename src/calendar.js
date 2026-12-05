@@ -8,12 +8,13 @@
 
 import {
     colourFor,
+    dayStartTime,
     dayTimes,
+    displayLabel,
     formatTime,
     getPatternShift,
     resolveDefinition,
     selectableDefinitions,
-    shiftIsWork,
     toDateKey,
 } from './shifts.js';
 import { esc, ICONS, sheetShell } from './ui.js';
@@ -47,11 +48,6 @@ function definitionTimes(definition) {
     return start && end ? `${start}–${end}` : '';
 }
 
-/** Legend labels read better as words than as the in-cell shorthand. */
-function legendLabel(definition) {
-    return definition.label === '-' ? 'Off' : definition.label;
-}
-
 /* -------------------------------------------------------------------------
  * Month view
  * ---------------------------------------------------------------------- */
@@ -74,9 +70,9 @@ function renderDayCell(day, year, month, state) {
     const shift = override ? override.shift_name : getPatternShift(dateKey);
     const definition = resolveDefinition(shift, state.definitions);
 
-    const label = definition?.label ?? '';
+    const label = displayLabel(definition);
     const times = dayTimes(shift, override, state.definitions);
-    const isWork = shiftIsWork(shift, state.definitions);
+    const startTime = dayStartTime(shift, override, state.definitions);
     const palette = colourFor(definition?.colour);
 
     const date = new Date(year, month, day);
@@ -84,20 +80,32 @@ function renderDayCell(day, year, month, state) {
     const weekday = (day - 1 + firstWeekdayIndex(year, month)) % 7;
     const isWeekend = weekday >= 5;
 
-    const surface = isWork ? 'border-amber-200/70 bg-amber-50/40' : 'border-slate-200/80 bg-white';
-    const weekendWash = !isWork && isWeekend ? 'bg-slate-50/80' : '';
-    const todayRing = isToday ? 'border-blue-500 ring-2 ring-blue-600/25' : '';
+    // One flat white surface. An earlier version tinted every working day amber,
+    // which meant the loudest ink marked the *majority* of the month; the coloured
+    // chip says the same thing without shouting.
+    const surface = isToday
+        ? 'bg-white ring-2 ring-blue-600 shadow-card'
+        : 'bg-white ring-1 ring-slate-200/80 hover:ring-slate-300';
 
     const dateNumber = isToday
-        ? `<span class="grid h-[19px] w-[19px] place-items-center rounded-full bg-blue-600 text-[10px] font-bold text-white tabular shadow-sm shadow-blue-600/30">${day}</span>`
-        : `<span class="text-[11px] font-medium tabular ${isWeekend ? 'font-semibold text-slate-500' : 'text-slate-400'}">${day}</span>`;
+        ? `<span class="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-none text-white tabular">${day}</span>`
+        : `<span class="text-[11px] font-semibold leading-none tabular ${isWeekend ? 'text-slate-600' : 'text-slate-500'}">${day}</span>`;
 
-    const shiftBlock = shift
-        ? `<span class="mt-0.5 self-center rounded-md px-1.5 py-px text-[11px] font-bold uppercase leading-[15px] tracking-tight ring-1 ring-inset ${palette.chip}">${esc(label)}</span>`
-        : `<span class="mt-0.5 self-center text-[13px] leading-[15px] text-slate-300">&ndash;</span>`;
+    // Quiet on purpose: a second blue dot competed with today's badge, so this is
+    // a small grey tick that only registers once you look for it. Days that differ
+    // from the rota are spelled out in the day sheet.
+    const editedDot = override
+        ? '<span class="h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden="true"></span>'
+        : '';
 
-    const timesBlock = times
-        ? `<span class="self-center text-[9px] font-medium leading-none text-slate-400 tabular">${esc(times)}</span>`
+    const shiftChip = shift
+        ? `<span class="mt-1 block w-full truncate rounded-[5px] bg-clip-padding px-0.5 py-[2px] text-center text-[10px] font-bold uppercase leading-[1.15] tracking-tight ring-1 ring-inset ${palette.chip}">${esc(label)}</span>`
+        : '';
+
+    // Start time only - see dayStartTime(). mt-auto keeps the time on the floor of
+    // the cell so rows line up whether or not a day has a shift.
+    const startBlock = startTime
+        ? `<span class="mt-auto block w-full whitespace-nowrap pt-1 text-center text-[10px] font-semibold leading-none text-slate-400 tabular">${esc(startTime)}</span>`
         : '';
 
     const aria = [accessibleFormatter.format(date), shift ? label : 'no shift', times]
@@ -106,13 +114,13 @@ function renderDayCell(day, year, month, state) {
 
     return `
         <button type="button" data-action="open-day" data-date="${dateKey}" aria-label="${esc(aria)}"
-            class="group flex min-h-[74px] w-full flex-col rounded-2xl border p-1.5 text-left transition duration-150 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 active:scale-[0.97] ${surface} ${weekendWash} ${todayRing}">
-            <span class="flex items-start justify-between gap-1">
+            class="group flex min-h-[62px] w-full flex-col rounded-xl p-1 text-left transition duration-150 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 active:scale-[0.97] ${surface}">
+            <span class="flex items-center justify-between gap-0.5">
                 ${dateNumber}
-                ${override ? `<span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" aria-hidden="true"></span>` : ''}
+                ${editedDot}
             </span>
-            ${shiftBlock}
-            ${timesBlock}
+            ${shiftChip}
+            ${startBlock}
         </button>`;
 }
 
@@ -120,14 +128,24 @@ function renderLegend(definitions) {
     const items = selectableDefinitions(definitions);
     if (!items.length) return '';
 
-    const swatches = items
-        .map(
-            (definition) =>
-                `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500"><span class="h-2 w-2 rounded-full ${colourFor(definition.colour).dot}"></span>${esc(legendLabel(definition))}</span>`,
-        )
+    // Plain dots could not tell M, D1, D4 and M1 apart - they were all blue. A
+    // mini chip carries the label itself, and adding the hours turns the legend
+    // into a shift reference you can read without opening a single day.
+    const rows = items
+        .map((definition) => {
+            const times = definitionTimes(definition);
+            return `<span class="inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-500">
+                <span class="grid h-[17px] min-w-[19px] place-items-center rounded px-1 text-[9px] font-bold uppercase leading-none ring-1 ring-inset ${colourFor(definition.colour).chip}">${esc(displayLabel(definition))}</span>
+                <span class="${times ? 'tabular' : 'text-slate-400'}">${times ? esc(times) : 'All day'}</span>
+            </span>`;
+        })
         .join('');
 
-    return `<div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200/70 px-1 pt-3.5">${swatches}</div>`;
+    return `
+        <div class="mt-5 border-t border-slate-200/70 pt-3.5">
+            <p class="mb-2 px-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Shift times</p>
+            <div class="flex flex-wrap gap-x-3 gap-y-2 px-0.5">${rows}</div>
+        </div>`;
 }
 
 /** The whole month screen. */
@@ -152,7 +170,7 @@ export function renderCalendar(state) {
     ).join('');
 
     const chevron =
-        'grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 transition hover:bg-white hover:text-slate-900 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95';
+        'grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95';
 
     const todayButton = onCurrentMonth
         ? '<span></span>'
@@ -171,9 +189,10 @@ export function renderCalendar(state) {
                 ${todayButton}
             </div>
 
-            <div class="mb-1.5 grid grid-cols-7 gap-1.5 px-0.5 text-center" aria-hidden="true">${weekdays}</div>
-            <div class="grid grid-cols-7 gap-1.5" role="group" aria-labelledby="currentMonthLabel">${blanks}${cells}</div>
+            <div class="mb-1.5 grid grid-cols-7 gap-x-1 px-0.5 text-center" aria-hidden="true">${weekdays}</div>
+            <div class="grid grid-cols-7 gap-x-1 gap-y-1.5" role="group" aria-labelledby="currentMonthLabel">${blanks}${cells}</div>
             ${renderLegend(state.definitions)}
+            <p class="mt-4 text-center text-[11px] font-medium text-slate-400">Tap a day to change its shift.</p>
         </section>`;
 }
 
@@ -190,7 +209,7 @@ function renderShiftOption(definition, isSelected) {
     return `
         <button type="button" data-action="pick-shift" data-shift="${esc(definition.name)}" aria-pressed="${isSelected}"
             class="flex items-center gap-2 rounded-xl border p-2 text-left transition active:scale-[0.98] ${selected}">
-            <span class="grid h-7 min-w-[28px] shrink-0 place-items-center rounded-lg px-1 text-[11px] font-bold uppercase ring-1 ring-inset ${colourFor(definition.colour).chip}">${esc(definition.label)}</span>
+            <span class="grid h-7 min-w-[28px] shrink-0 place-items-center rounded-lg px-1 text-[11px] font-bold uppercase ring-1 ring-inset ${colourFor(definition.colour).chip}">${esc(displayLabel(definition))}</span>
             <span class="min-w-0 flex-1">
                 <span class="block truncate text-[12px] font-semibold text-slate-800">${esc(definition.name)}</span>
                 <span class="block text-[10px] font-medium text-slate-400">${times ? esc(times) : 'All day'}</span>
@@ -209,7 +228,7 @@ export function renderPickerSheet({ dateKey, state }) {
     const currentShift = override ? override.shift_name : patternShift;
 
     const patternDefinition = resolveDefinition(patternShift, state.definitions);
-    const patternLabel = patternShift ? patternDefinition.label : 'no shift';
+    const patternLabel = displayLabel(patternDefinition) || 'no shift';
     const patternTimes = patternShift ? dayTimes(patternShift, null, state.definitions) : '';
 
     const options = selectableDefinitions(state.definitions)

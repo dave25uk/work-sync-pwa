@@ -8,6 +8,7 @@ import {
     MAX_LABEL_LENGTH,
     SHIFT_COLOUR_KEYS,
     colourFor,
+    displayLabel,
     formatTime,
     isPatternShift,
     orderedDefinitions,
@@ -42,7 +43,7 @@ function renderRow(definition) {
 
     return `
         <li class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-card">
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[12px] font-bold uppercase ring-1 ring-inset ${colourFor(definition.colour).chip}">${esc(definition.label)}</span>
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[12px] font-bold uppercase ring-1 ring-inset ${colourFor(definition.colour).chip}">${esc(displayLabel(definition))}</span>
 
             <div class="min-w-0 flex-1">
                 <p class="truncate text-[13px] font-semibold text-slate-900">${esc(definition.name)}</p>

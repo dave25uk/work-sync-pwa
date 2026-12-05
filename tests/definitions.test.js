@@ -7,7 +7,9 @@ import {
     MAX_LABEL_LENGTH,
     SHIFT_COLOUR_KEYS,
     colourFor,
+    dayStartTime,
     dayTimes,
+    displayLabel,
     fromDatabaseRow,
     indexDefinitions,
     isPatternShift,
@@ -136,6 +138,46 @@ test('colourFor falls back to blue for an unknown key', () => {
     SHIFT_COLOUR_KEYS.forEach((key) => {
         assert.ok(colourFor(key).dot.length > 0, `${key} has no dot class`);
     });
+});
+
+test('every built-in shift uses a colour that exists in the palette', () => {
+    DEFAULT_DEFINITIONS.forEach((definition) => {
+        assert.ok(
+            SHIFT_COLOUR_KEYS.includes(definition.colour),
+            `${definition.name} uses '${definition.colour}', which is not in SHIFT_PALETTE`,
+        );
+    });
+});
+
+test('the palette has enough hues for one colour per shift', () => {
+    // Shifts sharing a colour can only be told apart by reading the label, so the
+    // picker needs at least a hue per shift. There are 9 active shifts and 11
+    // colours - sky, cyan, fuchsia and indigo were added because the original 8
+    // ran out.
+    const active = DEFAULT_DEFINITIONS.filter(
+        (definition) => definition.is_active !== false && definition.is_selectable !== false,
+    );
+
+    assert.ok(SHIFT_COLOUR_KEYS.length >= active.length);
+});
+
+test('dayStartTime keeps only the start of the range', () => {
+    const map = indexDefinitions(ROWS);
+
+    assert.equal(dayStartTime('Dave Work (M)', { shift_name: 'Dave Work (M)' }, map), '06:30');
+    assert.equal(
+        dayStartTime(CUSTOM_SHIFT.day, { custom_start_time: '09:00:00', custom_end_time: '17:00:00' }, map),
+        '09:00',
+    );
+    // All-day and empty days have no start time to print.
+    assert.equal(dayStartTime('Annual Leave', null, map), '');
+    assert.equal(dayStartTime(null, undefined, map), '');
+});
+
+test('displayLabel spells out Off so no cell shows a lone dash', () => {
+    assert.equal(displayLabel({ label: '-' }), 'Off');
+    assert.equal(displayLabel({ label: 'M' }), 'M');
+    assert.equal(displayLabel(null), '');
 });
 
 test('isPatternShift is true only for shifts used by the rota', () => {

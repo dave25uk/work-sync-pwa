@@ -69,9 +69,11 @@ test('every day carries its date key and an accessible label', () => {
 test('shifts with no times, and days with no shift, still render', () => {
     const html = renderCalendar(makeState());
 
-    // 8 April is a rest day in the 9-day cycle.
+    // 8 April is a rest day in the 9-day cycle. It used to print a lone en dash,
+    // which read as a broken glyph, so the cell is now simply empty.
     assert.match(html, /aria-label="8 April 2026, no shift"/);
-    assert.equal(html.includes('&ndash;'), true);
+    assert.equal(html.includes('&ndash;'), false);
+    assert.equal(html.includes('>–<'), false);
 });
 
 test('an all-day shift prints no time range', () => {
@@ -92,12 +94,27 @@ test('an override is shown, and marked as edited', () => {
     const html = renderCalendar(makeState(overrides));
 
     assert.match(html, /aria-label="5 April 2026, AL"/);
-    // The little "edited" dot only appears on the overridden day.
-    assert.equal((html.match(/bg-blue-500" aria-hidden="true"/g) ?? []).length, 1);
+    // The quiet "edited" marker only appears on the overridden day.
+    assert.equal((html.match(/bg-slate-400" aria-hidden="true"/g) ?? []).length, 1);
+});
+
+test('a month cell prints only the start time, so it cannot wrap', () => {
+    const html = renderCalendar(makeState());
+    const start = html.indexOf('data-date="2026-04-02"');
+    // Skip the opening tag: its aria-label keeps the full range for screen readers.
+    const body = html.indexOf('>', start) + 1;
+    const cell = html.slice(body, html.indexOf('</button>', body));
+
+    // A 45px column cannot hold '06:30-13:30': it wrapped onto two ragged lines.
+    assert.equal(cell.includes('06:30'), true);
+    assert.equal(cell.includes('13:30'), false);
+    assert.match(cell, /whitespace-nowrap/);
+    // The accessible name still spells out the whole range.
+    assert.match(html.slice(start, body), /aria-label="2 April 2026, M, 06:30–13:30"/);
 });
 
 test('today is highlighted, and a Today button only appears off-month', () => {
-    assert.match(renderCalendar(makeState()), /border-blue-500 ring-2/);
+    assert.match(renderCalendar(makeState()), /ring-2 ring-blue-600/);
     assert.equal(renderCalendar(makeState()).includes('data-action="today"'), false);
 
     const nextMonth = { ...makeState(), viewDate: new Date(2026, 5, 1) };
@@ -115,6 +132,26 @@ test('the legend lists the pickable shifts', () => {
 
     assert.match(html, />M</);
     assert.match(html, />AL</);
+});
+
+test('the legend spells out each shift time, so it reads without opening a day', () => {
+    const html = renderCalendar(makeState());
+    const legend = html.slice(html.indexOf('Shift times'));
+
+    assert.match(legend, /06:30–13:30/);
+    assert.match(legend, /All day/);
+});
+
+test('the Off shift is spelled out, not drawn as a lone dash', () => {
+    const overrides = new Map([
+        ['2026-04-06', { shift_date: '2026-04-06', shift_name: 'Off' }],
+    ]);
+    const html = renderCalendar(makeState(overrides));
+    const start = html.indexOf('data-date="2026-04-06"');
+    const cell = html.slice(start, html.indexOf('</button>', start));
+
+    assert.match(cell, />Off</);
+    assert.match(cell, /aria-label="6 April 2026, Off"/);
 });
 
 test('shift labels are escaped before they reach the DOM', () => {

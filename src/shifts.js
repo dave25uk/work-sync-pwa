@@ -131,6 +131,10 @@ export function formatTimeRange(row) {
 /**
  * Colours a shift label can use.
  *
+ * There are enough hues for every shift to have its own, which matters: the
+ * month grid is read at a glance, and two shifts sharing a colour people can
+ * only tell apart by reading the label defeats the point.
+ *
  * The values are complete class strings on purpose. Tailwind only emits classes
  * it can find as literal text, so `bg-${colour}-50` would be silently dropped
  * from the production build.
@@ -141,15 +145,15 @@ export const SHIFT_PALETTE = {
         solid: 'bg-blue-600 text-white ring-blue-600',
         dot: 'bg-blue-500',
     },
-    violet: {
-        chip: 'bg-violet-50 text-violet-700 ring-violet-600/10',
-        solid: 'bg-violet-600 text-white ring-violet-600',
-        dot: 'bg-violet-500',
-    },
     sky: {
         chip: 'bg-sky-50 text-sky-700 ring-sky-600/10',
         solid: 'bg-sky-600 text-white ring-sky-600',
         dot: 'bg-sky-500',
+    },
+    cyan: {
+        chip: 'bg-cyan-50 text-cyan-700 ring-cyan-600/10',
+        solid: 'bg-cyan-600 text-white ring-cyan-600',
+        dot: 'bg-cyan-500',
     },
     teal: {
         chip: 'bg-teal-50 text-teal-700 ring-teal-600/10',
@@ -170,6 +174,21 @@ export const SHIFT_PALETTE = {
         chip: 'bg-rose-50 text-rose-700 ring-rose-600/10',
         solid: 'bg-rose-600 text-white ring-rose-600',
         dot: 'bg-rose-500',
+    },
+    fuchsia: {
+        chip: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-600/10',
+        solid: 'bg-fuchsia-600 text-white ring-fuchsia-600',
+        dot: 'bg-fuchsia-500',
+    },
+    violet: {
+        chip: 'bg-violet-50 text-violet-700 ring-violet-600/10',
+        solid: 'bg-violet-600 text-white ring-violet-600',
+        dot: 'bg-violet-500',
+    },
+    indigo: {
+        chip: 'bg-indigo-50 text-indigo-700 ring-indigo-600/10',
+        solid: 'bg-indigo-600 text-white ring-indigo-600',
+        dot: 'bg-indigo-500',
     },
     slate: {
         chip: 'bg-slate-100 text-slate-600 ring-slate-500/10',
@@ -198,23 +217,27 @@ export function colourFor(key) {
  * The built-in shifts, used when `shift_definitions` is missing, empty or
  * unreachable (offline, no credentials).
  *
- * These mirror the live table exactly - names, labels, times and work flags -
- * so the calendar looks the same whether or not the fetch succeeded. Keep them
- * in step with supabase/migrations if the real shifts ever change.
+ * These mirror the live table as of the last check-in - names, labels, times,
+ * colours and work flags - so the calendar looks the same whether or not the
+ * fetch succeeded. The table is the source of truth: nothing here overrides it,
+ * it only fills the gap when the fetch fails, so treat it as a snapshot rather
+ * than a list to keep perfect.
  */
 export const DEFAULT_DEFINITIONS = [
-    { name: 'Dave Work (M)', label: 'M', start_time: '06:30', end_time: '13:30', colour: 'blue', is_work: true, sort_order: 10 },
-    { name: 'Dave Work (A)', label: 'A', start_time: '12:30', end_time: '19:30', colour: 'violet', is_work: true, sort_order: 20 },
+    { name: 'Dave Work (M)', label: 'M', start_time: '06:30', end_time: '13:30', colour: 'sky', is_work: true, sort_order: 10 },
+    { name: 'Dave Work (A)', label: 'A', start_time: '12:30', end_time: '19:30', colour: 'amber', is_work: true, sort_order: 20 },
     { name: 'Dave Work (D1)', label: 'D1', start_time: '08:00', end_time: '15:00', colour: 'blue', is_work: true, sort_order: 30 },
     { name: 'Dave Work (D4)', label: 'D4', start_time: '11:30', end_time: '18:30', colour: 'blue', is_work: true, sort_order: 40 },
-    { name: 'Dave Work (A1)', label: 'A1', start_time: '11:30', end_time: '19:30', colour: 'violet', is_work: true, sort_order: 50 },
-    { name: 'Dave Work (A2)', label: 'A2', start_time: '10:30', end_time: '19:30', colour: 'violet', is_work: true, sort_order: 60 },
-    { name: 'Dave Work (M1)', label: 'M1', start_time: '07:30', end_time: '14:30', colour: 'blue', is_work: true, sort_order: 70 },
+    { name: 'Dave Work (A1)', label: 'A1', start_time: '11:30', end_time: '19:30', colour: 'rose', is_work: true, sort_order: 50 },
+    { name: 'Dave Work (A2)', label: 'A2', start_time: '10:30', end_time: '19:30', colour: 'rose', is_work: true, sort_order: 60 },
+    // M1 has been retired in the table, so it is hidden from the picker here too.
+    { name: 'Dave Work (M1)', label: 'M1', start_time: '07:30', end_time: '14:30', colour: 'blue', is_work: true, sort_order: 70, is_active: false },
     { name: 'Annual Leave', label: 'AL', start_time: null, end_time: null, colour: 'emerald', is_work: false, sort_order: 80 },
     { name: 'Off', label: '-', start_time: null, end_time: null, colour: 'slate', is_work: false, sort_order: 90 },
+    { name: 'Dave Work (A3)', label: 'A3', start_time: '12:00', end_time: '19:30', colour: 'rose', is_work: true, sort_order: 100 },
     // Written by the custom-times form, never picked from the list.
-    { name: CUSTOM_SHIFT.day, label: 'D', start_time: null, end_time: null, colour: 'amber', is_work: true, sort_order: 100, is_selectable: false },
-    { name: CUSTOM_SHIFT.overtime, label: 'OT', start_time: null, end_time: null, colour: 'rose', is_work: true, sort_order: 110, is_selectable: false },
+    { name: CUSTOM_SHIFT.day, label: 'D', start_time: null, end_time: null, colour: 'amber', is_work: true, sort_order: 110, is_selectable: false },
+    { name: CUSTOM_SHIFT.overtime, label: 'OT', start_time: null, end_time: null, colour: 'rose', is_work: true, sort_order: 120, is_selectable: false },
 ];
 
 /**
@@ -332,6 +355,19 @@ export function shiftLabel(name, definitions) {
     return def?.label || formatShiftDisplay(name);
 }
 
+/**
+ * The label to print in a calendar cell.
+ *
+ * `Off` is stored as '-' because that is what the original grid drew. Spelling it
+ * out reads better now that the label sits in its own chip, and an en dash on its
+ * own looks like a rendering glitch.
+ */
+export function displayLabel(definition) {
+    if (!definition) return '';
+    const label = typeof definition.label === 'string' ? definition.label : '';
+    return label === '-' ? 'Off' : label;
+}
+
 /** Whether a shift name counts as a working day (drives the day-cell tint). */
 export function shiftIsWork(name, definitions) {
     const def = definitions?.get?.(name);
@@ -358,6 +394,18 @@ export function shiftTimes(name, definitions) {
 export function dayTimes(shiftName, override, definitions) {
     if (showsCustomTimes(shiftName)) return formatTimeRange(override);
     return shiftTimes(shiftName, definitions);
+}
+
+/**
+ * Just the start of `dayTimes`, for the narrow month cells.
+ *
+ * A 7-column grid gives each day about 45px, and '06:30–13:30' needs roughly
+ * 55px. Printing the whole range there wraps it onto two ragged lines, so cells
+ * show the start time and the full ranges are spelled out in the legend instead.
+ */
+export function dayStartTime(shiftName, override, definitions) {
+    const range = dayTimes(shiftName, override, definitions);
+    return range ? range.split('–')[0] : '';
 }
 
 /** '07:00:00' | '07:00' -> '07:00'; anything else -> ''. */
