@@ -1,54 +1,75 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>WorkSync</title>
-    <link rel="stylesheet" href="/style.css">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="description" content="Rota calendar for your shift pattern, with iCloud calendar sync.">
+    <meta name="theme-color" content="#2563eb">
+
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="WorkSync">
+
+    <link rel="stylesheet" href="./src/index.css">
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased">
 
+    <noscript>
+        <p class="m-4 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-bold">
+            WorkSync needs JavaScript enabled to show your rota.
+        </p>
+    </noscript>
+
     <header class="bg-white border-b p-4 sticky top-0 z-10 flex justify-between items-center shadow-sm">
         <h1 class="text-xl font-black text-slate-800 tracking-tight">WorkSync</h1>
-        <button id="fetchBtn" class="bg-gradient-to-r from-blue-600 to-blue-500 text-white px-6 py-2 rounded-full text-xs font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all">
-    Sync iCloud
-</button>
+        <button id="fetchBtn" type="button" class="bg-gradient-to-r from-blue-600 to-blue-500 text-white px-6 py-2 rounded-full text-xs font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all disabled:opacity-60">
+            Sync iCloud
+        </button>
     </header>
+
+    <p id="appError" class="hidden m-3 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-semibold" role="alert">
+        Supabase credentials are missing. Add <code>VITE_SUPABASE_URL</code> and
+        <code>VITE_SUPABASE_ANON_KEY</code> to your <code>.env</code> file and rebuild.
+        The rota below is read-only until then.
+    </p>
 
     <main class="p-3 max-w-lg mx-auto">
         <div class="flex justify-between items-center mb-5 px-1">
-            <button id="prevMonth" class="p-2 bg-white border border-slate-200 rounded-xl shadow-sm active:bg-slate-100">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            <button id="prevMonth" type="button" aria-label="Previous month" class="p-2 bg-white border border-slate-200 rounded-xl shadow-sm active:bg-slate-100">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            
-            <h2 id="currentMonthLabel" class="text-xl font-black tracking-tight text-slate-800">
-    April 2026
-</h2>
-            
-            <button id="nextMonth" class="p-2 bg-white border border-slate-200 rounded-xl shadow-sm active:bg-slate-100">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+
+            <h2 id="currentMonthLabel" aria-live="polite" class="text-xl font-black tracking-tight text-slate-800"></h2>
+
+            <button id="nextMonth" type="button" aria-label="Next month" class="p-2 bg-white border border-slate-200 rounded-xl shadow-sm active:bg-slate-100">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
         </div>
 
-        <div class="grid grid-cols-7 mb-2 text-center text-[10px] font-black text-slate-400 uppercase tracking-tighter">
-            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div class="font-black text-slate-900">Sat</div>
-    <div class="font-black text-slate-900">Sun</div>
+        <div class="grid grid-cols-7 mb-2 text-center text-[10px] font-black text-slate-400 uppercase tracking-tighter" aria-hidden="true">
+            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div>
+            <div class="font-black text-slate-900">Sat</div>
+            <div class="font-black text-slate-900">Sun</div>
         </div>
 
-        <div class="grid grid-cols-7 gap-1.5" id="calendar">
-            </div>
+        <div class="grid grid-cols-7 gap-1.5" id="calendar" role="group" aria-labelledby="currentMonthLabel"></div>
     </main>
 
-    <div id="shiftPicker" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-20 hidden items-end">
-        <div class="bg-white w-full rounded-t-3xl p-6 shadow-2xl transition-transform duration-300">
+    <div id="shiftPicker" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-20 hidden items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="selectedDateLabel">
+        <div id="shiftPickerSheet" class="animate-slide-up bg-white w-full max-w-lg rounded-t-3xl p-6 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
-            <h3 class="text-lg font-bold mb-4 text-center" id="selectedDateLabel">Select Shift</h3>
+            <h3 class="text-lg font-bold mb-4 text-center" id="selectedDateLabel">Select shift</h3>
             <div class="grid grid-cols-2 gap-3" id="optionsGrid"></div>
-            <button id="closePickerBtn" class="w-full mt-6 py-3 text-slate-400 font-medium">Cancel</button>
+            <button id="closePickerBtn" type="button" class="w-full mt-6 py-3 text-slate-500 font-medium">Cancel</button>
         </div>
     </div>
 
-    <script src="app.js" type="module"></script>
+    <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-30 max-w-[90%] px-4 py-3 rounded-xl text-sm font-bold text-white shadow-xl" role="status" aria-live="polite"></div>
+
+    <script src="./src/app.js" type="module"></script>
 </body>
 </html>
