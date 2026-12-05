@@ -31,17 +31,37 @@ create table if not exists public.sync_history (
 -- key, the client must upsert with { onConflict: 'year,month' }. Without it,
 -- every repeat sync of the same month fails with SQLSTATE 23505.
 
+-- Shift types. `shift_name` predates the in-app editor: it is the string stored
+-- in shift_overrides.shift_name and the key the sync-to-icloud function matches
+-- on, which is why it doubles as the primary key and is never renamed. The five
+-- presentation columns were added by supabase/migrations/0001_shift_definitions.sql
+-- and are what the Shifts screen edits.
+create table if not exists public.shift_definitions (
+    shift_name  varchar primary key,
+    start_time  time,
+    end_time    time,
+    is_all_day  boolean default false,          -- derived: no time range
+    label       text not null default '',       -- 'M', 'AL', 'D1'
+    colour      text not null default 'blue',   -- palette key
+    sort_order  integer not null default 900,
+    is_work     boolean not null default true,
+    is_active   boolean not null default true   -- false = retired
+);
+
 -- ---------------------------------------------------------------------------
 -- Row level security  *** ENABLED ***
 -- ---------------------------------------------------------------------------
 --
--- Enabled on 2026-12-05. Both tables report relrowsecurity = true and are gated
--- by these policies, all granted to anon and authenticated:
+-- Enabled on 2026-12-05. All three tables report relrowsecurity = true and are
+-- gated by these policies, all granted to anon and authenticated:
 --
---   shift_overrides : SELECT, INSERT, UPDATE, DELETE
---   sync_history    : SELECT, INSERT, UPDATE
---                     (no DELETE policy - deliberate. The app never removes sync
---                     records, so the browser has no way to delete them.)
+--   shift_overrides   : SELECT, INSERT, UPDATE, DELETE
+--   sync_history      : SELECT, INSERT, UPDATE
+--                       (no DELETE policy - deliberate. The app never removes
+--                       sync records, so the browser cannot delete them.)
+--   shift_definitions : SELECT, INSERT, UPDATE, DELETE
+--                       (enabled with the shift editor; the table was previously
+--                       wide open with RLS off)
 --
 -- Reproduced here for reference; these already exist in the project.
 --

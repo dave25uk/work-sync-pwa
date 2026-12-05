@@ -16,59 +16,63 @@
 
     <link rel="stylesheet" href="./src/index.css">
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased">
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
 
     <noscript>
-        <p class="m-4 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-bold">
+        <p class="m-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm font-bold text-red-700">
             WorkSync needs JavaScript enabled to show your rota.
         </p>
     </noscript>
 
-    <header class="bg-white border-b p-4 sticky top-0 z-10 flex justify-between items-center shadow-sm">
-        <h1 class="text-xl font-black text-slate-800 tracking-tight">WorkSync</h1>
-        <button id="fetchBtn" type="button" class="bg-gradient-to-r from-blue-600 to-blue-500 text-white px-6 py-2 rounded-full text-xs font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all disabled:opacity-60">
-            Sync iCloud
-        </button>
-    </header>
+    <div class="mx-auto flex min-h-screen w-full max-w-lg flex-col">
 
-    <p id="appError" class="hidden m-3 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-semibold" role="alert">
-        Supabase credentials are missing. Add <code>VITE_SUPABASE_URL</code> and
-        <code>VITE_SUPABASE_ANON_KEY</code> to your <code>.env</code> file and rebuild.
-        The rota below is read-only until then.
-    </p>
+        <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
+            <div class="flex h-14 items-center justify-between gap-3 px-4">
 
-    <main class="p-3 max-w-lg mx-auto">
-        <div class="flex justify-between items-center mb-5 px-1">
-            <button id="prevMonth" type="button" aria-label="Previous month" class="p-2 bg-white border border-slate-200 rounded-xl shadow-sm active:bg-slate-100">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-            </button>
+                <a href="#/" class="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <span class="grid h-9 w-9 place-items-center rounded-[11px] bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-600/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/>
+                        </svg>
+                    </span>
+                    <span class="leading-none">
+                        <span class="block text-[15px] font-semibold tracking-tight text-slate-900">WorkSync</span>
+                        <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">Rota</span>
+                    </span>
+                </a>
 
-            <h2 id="currentMonthLabel" aria-live="polite" class="text-xl font-black tracking-tight text-slate-800"></h2>
+                <div class="flex items-center gap-1.5">
+                    <button id="fetchBtn" type="button"
+                        class="flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-95 disabled:cursor-not-allowed">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-6.36-2.64"/><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.36 2.64"/><path d="M21 3v6h-6"/><path d="M3 21v-6h6"/>
+                        </svg>
+                        <span data-sync-label>Sync</span>
+                    </button>
 
-            <button id="nextMonth" type="button" aria-label="Next month" class="p-2 bg-white border border-slate-200 rounded-xl shadow-sm active:bg-slate-100">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-        </div>
+                    <a id="shiftsNavBtn" href="#/shifts" aria-label="Manage shift types"
+                        class="grid h-9 w-9 place-items-center rounded-full bg-white text-slate-600 shadow-card ring-1 ring-slate-200/80 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h4"/><path d="M12 12h8"/><path d="M4 18h10"/><path d="M18 18h2"/>
+                            <circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </header>
 
-        <div class="grid grid-cols-7 mb-2 text-center text-[10px] font-black text-slate-400 uppercase tracking-tighter" aria-hidden="true">
-            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div>
-            <div class="font-black text-slate-900">Sat</div>
-            <div class="font-black text-slate-900">Sun</div>
-        </div>
+        <p id="appError" class="hidden m-3 rounded-2xl border border-red-100 bg-red-50 p-3 text-[12px] font-semibold leading-relaxed text-red-700" role="alert">
+            Supabase credentials are missing. Add <code>VITE_SUPABASE_URL</code> and
+            <code>VITE_SUPABASE_ANON_KEY</code> to your <code>.env</code> file and rebuild.
+            The rota below is read-only until then.
+        </p>
 
-        <div class="grid grid-cols-7 gap-1.5" id="calendar" role="group" aria-labelledby="currentMonthLabel"></div>
-    </main>
-
-    <div id="shiftPicker" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-20 hidden items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="selectedDateLabel">
-        <div id="shiftPickerSheet" class="animate-slide-up bg-white w-full max-w-lg rounded-t-3xl p-6 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto">
-            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
-            <h3 class="text-lg font-bold mb-4 text-center" id="selectedDateLabel">Select shift</h3>
-            <div class="grid grid-cols-2 gap-3" id="optionsGrid"></div>
-            <button id="closePickerBtn" type="button" class="w-full mt-6 py-3 text-slate-500 font-medium">Cancel</button>
-        </div>
+        <main id="view" class="flex-1 px-3 pb-12 pt-4"></main>
     </div>
 
-    <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-30 max-w-[90%] px-4 py-3 rounded-xl text-sm font-bold text-white shadow-xl" role="status" aria-live="polite"></div>
+    <div id="sheetRoot"></div>
+
+    <div id="toast" class="pointer-events-none hidden fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg shadow-slate-900/20" role="status" aria-live="polite"></div>
 
     <script src="./src/app.js" type="module"></script>
 </body>
