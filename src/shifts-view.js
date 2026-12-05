@@ -34,15 +34,25 @@ function badge(text, tone = 'slate') {
     return `<span class="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${tones[tone] ?? tones.slate}">${esc(text)}</span>`;
 }
 
-function renderRow(definition) {
+function renderRow(definition, reordering) {
     const times = timesOf(definition);
     const chips = [
-        isPatternShift(definition.name) ? badge('In rota', 'blue') : '',
+        isPatternShift(definition.name) ? badge('In roster', 'blue') : '',
         definition.is_active ? '' : badge('Retired', 'amber'),
     ].join('');
 
+    // The handle only exists while the list is unlocked: a permanent grip reads as
+    // decoration and steals width from the shift name.
+    const handle = reordering
+        ? `<button type="button" data-drag-handle data-name="${esc(definition.name)}"
+                aria-label="Reorder ${esc(definition.name)}. Use the arrow keys to move it."
+                class="grid h-10 w-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-slate-300 transition hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">${ICONS.grip}</button>`
+        : '';
+
     return `
-        <li class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-card">
+        <li data-shift-row data-name="${esc(definition.name)}"
+            class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-card ${reordering ? 'select-none' : ''}">
+            ${handle}
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[12px] font-bold uppercase ring-1 ring-inset ${colourFor(definition.colour).chip}">${esc(displayLabel(definition))}</span>
 
             <div class="min-w-0 flex-1">
@@ -59,9 +69,23 @@ function renderRow(definition) {
         </li>`;
 }
 
+/** The lock that arms drag-to-reorder, and explains itself while it is open. */
+function reorderControls(reordering) {
+    const label = reordering ? 'Lock the shift order' : 'Unlock the shift order';
+
+    return `
+        <button type="button" data-action="toggle-reorder" aria-pressed="${reordering}" aria-label="${label}" title="${label}"
+            class="grid h-9 w-9 shrink-0 place-items-center rounded-full shadow-card ring-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95 ${
+                reordering
+                    ? 'bg-blue-600 text-white ring-blue-600'
+                    : 'bg-white text-slate-500 ring-slate-200/80 hover:text-slate-900'
+            }">${reordering ? ICONS.unlock : ICONS.lock}</button>`;
+}
+
 /** The Shifts screen. */
 export function renderShifts(state) {
     const definitions = orderedDefinitions(state.definitions);
+    const reordering = Boolean(state.reorderMode);
 
     let banner = '';
     if (!state.isConfigured) {
@@ -79,21 +103,32 @@ export function renderShifts(state) {
     }
 
     const rows = definitions.length
-        ? definitions.map(renderRow).join('')
+        ? definitions.map((definition) => renderRow(definition, reordering)).join('')
         : `<li class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-[12px] font-medium text-slate-400">No shifts yet. Add your first one below.</li>`;
+
+    // Unlocked, the list becomes a list of positions, so say what moving one does
+    // to the rest of the app - the legend order is the whole point of this.
+    const hint = reordering
+        ? `<div class="mb-3 flex items-start gap-2 rounded-xl bg-blue-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-blue-700">
+                <span class="mt-0.5 shrink-0">${ICONS.gripSm}</span>
+                <span>Drag a shift by its handle, or use the arrow keys, to set the order. This is also the order of the shift times legend under the calendar.</span>
+            </div>`
+        : '';
 
     return `
         <section class="animate-fade-in">
             <div class="mb-4 flex items-center gap-2.5">
                 <a href="#/" aria-label="Back to the calendar"
                     class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-500 shadow-card ring-1 ring-slate-200/80 transition hover:text-slate-900 active:scale-95">${ICONS.arrowLeft}</a>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <h2 class="text-[21px] font-semibold tracking-tight text-slate-900">Shift types</h2>
-                    <p class="truncate text-[11px] font-medium text-slate-400">Add, edit and retire the shifts you can pick.</p>
+                    <p class="truncate text-[11px] font-medium text-slate-400">${reordering ? 'Reorder the list, then lock it again.' : 'Add, edit and retire the shifts you can pick.'}</p>
                 </div>
+                ${reorderControls(reordering)}
             </div>
 
             ${banner}
+            ${hint}
 
             <ul class="space-y-2">${rows}</ul>
 

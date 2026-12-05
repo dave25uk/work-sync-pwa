@@ -1,17 +1,17 @@
 /**
- * Pure rota logic.
+ * Pure roster logic.
  *
  * This module is deliberately dependency-free (no DOM, no Supabase) so it can be
  * unit tested with `node --test` and reused anywhere.
  */
 
 /**
- * First day of the repeating rota.
+ * First day of the repeating roster.
  * Date-only on purpose: no time component means no timezone/DST surprises.
  */
 export const ANCHOR_DATE = '2026-04-02';
 
-/** The 9-day rota, starting on ANCHOR_DATE. `null` means "no shift". */
+/** The 9-day roster, starting on ANCHOR_DATE. `null` means "no shift". */
 export const PATTERN = [
     'Dave Work (M)',
     'Dave Work (M)',
@@ -63,10 +63,10 @@ export function toDateKey(year, monthIndex, day) {
 }
 
 /**
- * Rota shift for a 'YYYY-MM-DD' key, or `null` when the day has no shift.
+ * Roster shift for a 'YYYY-MM-DD' key, or `null` when the day has no shift.
  *
  * Uses whole-day arithmetic in UTC rather than subtracting local `Date`s, so a
- * DST change can never shift the rota by a day.
+ * DST change can never shift the roster by a day.
  */
 export function getPatternShift(dateKey) {
     const diff = utcDayNumber(dateKey) - utcDayNumber(ANCHOR_DATE);
@@ -460,7 +460,7 @@ export function validateDefinition(input, options = {}) {
     };
 }
 
-/** True when the 9-day rota refers to this shift, so deleting it would break the pattern. */
+/** True when the 9-day roster refers to this shift, so deleting it would break the pattern. */
 export function isPatternShift(name) {
     return PATTERN.includes(name);
 }
@@ -469,6 +469,44 @@ export function isPatternShift(name) {
 export function nextSortOrder(definitions) {
     const orders = orderedDefinitions(definitions).map((def) => def.sort_order);
     return orders.length ? Math.max(...orders) + 10 : 10;
+}
+
+/**
+ * Moves a shift to a new position in a displayed list.
+ *
+ * `toIndex` counts positions in the list *with the shift taken out* - which is
+ * what a drag naturally produces: "drop it where that slot is now". Dropping a
+ * shift back where it started therefore returns exactly the list it came from.
+ *
+ * Pure: the array passed in is never mutated, and an unknown name is a no-op.
+ */
+export function moveDefinition(ordered, name, toIndex) {
+    const list = Array.isArray(ordered) ? [...ordered] : [];
+    const from = list.findIndex((definition) => definition.name === name);
+    if (from === -1) return list;
+
+    const [moved] = list.splice(from, 1);
+    const index = Number(toIndex);
+    const target = Math.min(Math.max(Number.isFinite(index) ? Math.trunc(index) : 0, 0), list.length);
+    list.splice(target, 0, moved);
+
+    return list;
+}
+
+/**
+ * Renumbers a list 10, 20, 30... and reports only what needs writing.
+ *
+ * Gaps of ten leave room to squeeze a shift between two others later without
+ * renumbering everything. Returns `[]` when the stored order already matches the
+ * list, so dropping a shift on the spot it already occupies writes nothing.
+ */
+export function sortOrderChanges(ordered) {
+    if (!Array.isArray(ordered)) return [];
+
+    return ordered
+        .map((definition, index) => ({ definition, sort_order: (index + 1) * 10 }))
+        .filter(({ definition, sort_order }) => definition.sort_order !== sort_order)
+        .map(({ definition, sort_order }) => ({ name: definition.name, sort_order }));
 }
 
 

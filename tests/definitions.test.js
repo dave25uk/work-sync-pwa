@@ -13,6 +13,7 @@ import {
     fromDatabaseRow,
     indexDefinitions,
     isPatternShift,
+    moveDefinition,
     nextSortOrder,
     normaliseTimeInput,
     orderedDefinitions,
@@ -20,6 +21,7 @@ import {
     selectableDefinitions,
     shiftLabel,
     shiftTimes,
+    sortOrderChanges,
     toDatabaseRow,
     validateDefinition,
 } from '../src/shifts.js';
@@ -180,7 +182,7 @@ test('displayLabel spells out Off so no cell shows a lone dash', () => {
     assert.equal(displayLabel(null), '');
 });
 
-test('isPatternShift is true only for shifts used by the rota', () => {
+test('isPatternShift is true only for shifts used by the roster', () => {
     assert.equal(isPatternShift('Dave Work (M)'), true);
     assert.equal(isPatternShift('Dave Work (A)'), true);
     assert.equal(isPatternShift('Dave Work (D1)'), false);
@@ -269,5 +271,31 @@ test('a row survives a round trip through the database shape', () => {
 test('nextSortOrder places a new shift after the last one', () => {
     assert.equal(nextSortOrder(indexDefinitions(ROWS)), 30);
     assert.equal(nextSortOrder(new Map()), 10);
+});
+
+const names = (list) => list.map((definition) => definition.name);
+
+test('moveDefinition drops a shift into the slot it was dragged to', () => {
+    const ordered = orderedDefinitions(indexDefinitions(ROWS)); // M, AL
+
+    assert.deepEqual(names(moveDefinition(ordered, 'Dave Work (M)', 1)), ['Annual Leave', 'Dave Work (M)']);
+    // Dropped back on its own slot, and it lands exactly where it was.
+    assert.deepEqual(names(moveDefinition(ordered, 'Dave Work (M)', 0)), ['Dave Work (M)', 'Annual Leave']);
+    // Out-of-range and unknown input is survived, never thrown on.
+    assert.deepEqual(names(moveDefinition(ordered, 'Dave Work (M)', 99)), ['Annual Leave', 'Dave Work (M)']);
+    assert.deepEqual(names(moveDefinition(ordered, 'Nope', 1)), ['Dave Work (M)', 'Annual Leave']);
+    // Pure: the list that was passed in is untouched.
+    assert.deepEqual(names(ordered), ['Dave Work (M)', 'Annual Leave']);
+});
+
+test('sortOrderChanges renumbers in tens and reports only real changes', () => {
+    const ordered = orderedDefinitions(indexDefinitions(ROWS)); // already 10, 20
+    assert.deepEqual(sortOrderChanges(ordered), []);
+
+    const swapped = moveDefinition(ordered, 'Dave Work (M)', 1);
+    assert.deepEqual(sortOrderChanges(swapped), [
+        { name: 'Annual Leave', sort_order: 10 },
+        { name: 'Dave Work (M)', sort_order: 20 },
+    ]);
 });
 

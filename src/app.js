@@ -10,7 +10,10 @@ import {
     CUSTOM_SHIFT,
     indexDefinitions,
     isPatternShift,
+    moveDefinition,
     nextSortOrder,
+    orderedDefinitions,
+    sortOrderChanges,
     toDatabaseRow,
     toDateKey,
     validateDefinition,
@@ -44,6 +47,8 @@ const state = {
     definitionsError: null,
     monthSynced: false,
     isConfigured: data.isConfigured,
+    /** True while the Shifts screen is unlocked for drag-to-reorder. */
+    reorderMode: false,
 };
 
 /** Bumped on every month load so a slow response can never win a newer one. */
@@ -76,6 +81,10 @@ function currentRoute() {
 
 function render() {
     const route = currentRoute();
+
+    // Leaving the Shifts screen locks the list again: an armed list should never
+    // follow you somewhere else.
+    if (route !== 'shifts') state.reorderMode = false;
 
     viewEl.innerHTML = route === 'shifts' ? renderShifts(state) : renderCalendar(state);
 
@@ -204,7 +213,7 @@ async function applyCustomTimes(dateKey) {
     showToast(isOvertime ? 'Overtime saved' : 'Custom shift saved', 'success');
 }
 
-/** Drops the override so the day falls back to the generated rota. */
+/** Drops the override so the day falls back to the generated roster. */
 async function resetDay(dateKey) {
     if (!requireConnection()) return;
 
@@ -217,7 +226,7 @@ async function resetDay(dateKey) {
     state.overrides.delete(dateKey);
     closeSheet();
     render();
-    showToast('Reset to the rota', 'success');
+    showToast('Reset to the roster', 'success');
 }
 
 /* -------------------------------------------------------------------------
@@ -315,7 +324,7 @@ async function submitShiftForm() {
 }
 
 /**
- * Deleting is guarded rather than blocked: a shift that the rota or the calendar
+ * Deleting is guarded rather than blocked: a shift that the roster or the calendar
  * still points at is offered "retire" instead, so history never renders a name
  * that no longer exists.
  */
@@ -326,8 +335,8 @@ async function requestDelete(name) {
     if (isPatternShift(name)) {
         openSheet(
             renderConfirmSheet({
-                title: 'This shift is in the rota',
-                message: `<strong>${esc(name)}</strong> makes up part of your 9-day rota, so deleting it would leave those days blank. Retiring it hides it from the picker while the rota keeps working.`,
+                title: 'This shift is in the roster',
+                message: `<strong>${esc(name)}</strong> makes up part of your 9-day roster, so deleting it would leave those days blank. Retiring it hides it from the picker while the roster keeps working.`,
                 confirmLabel: 'Retire it',
                 action: 'retire-shift',
                 name,
@@ -358,7 +367,7 @@ async function requestDelete(name) {
     openSheet(
         renderConfirmSheet({
             title: 'Delete this shift?',
-            message: `<strong>${esc(name)}</strong> is not part of the rota and is not used by any day, so it can be removed completely. This cannot be undone.`,
+            message: `<strong>${esc(name)}</strong> is not part of the roster and is not used by any day, so it can be removed completely. This cannot be undone.`,
             confirmLabel: 'Delete',
             action: 'delete-shift',
             name,
@@ -392,6 +401,147 @@ async function deleteShift(name) {
     closeSheet();
     await loadDefinitions();
     showToast('Shift deleted', 'success');
+}
+
+/* -------------------------------------------------------------------------
+ * Reordering shift types
+ *
+ * Pointer events, not HTML5 drag-and-drop: `dragstart` never fires on a touch
+ * screen and this app lives on a phone. The padlock arms the list, so a drag
+ * can never start by accident while someone is scrolling or reaching for edit.
+ *
+ * The order is the `sort_order` column, which is what `orderedDefinitions`
+ * sorts by - so the legend under the calendar follows along for free.
+ * ---------------------------------------------------------------------- */
+
+/** Any drag in progress: the row, its geometry, and where it would land. */
+let drag = null;
+
+function shiftRows() {
+    return [...viewEl.querySelectorAll('[data-shift-row]')];
+}
+
+function clearDropMarks() {
+    shiftRows().forEach((row) => row.classList.remove('ring-2', 'ring-blue-600'));
+}
+
+/**
+ * Commits a new position: paints it immediately, then writes the order.
+ *
+ * Optimistic on purpose - waiting for a dozen round trips before the rows settle
+ * makes dragging feel broken. A failed write reloads the stored order instead.
+ */
+async function applyShiftOrder(name, toIndex, { refocus = false } = {}) {
+    const current = orderedDefinitions(state.definitions);
+    const moved = moveDefinition(current, name, toIndex);
+
+    // Dropped exactly where it was: nothing moved, so nothing to save.
+    if (moved.every((definition, index) => definition.name === current[index]?.name)) return;
+
+    if (!requireConnection()) return;
+
+    const changes = sortOrderChanges(moved);
+
+    // Copy the map rather than mutating it, so a failed render leaves real state.
+    const next = new Map(state.definitions);
+    changes.forEach(({ name: shiftName, sort_order }) => {
+        const definition = next.get(shiftName);
+        if (definition) next.set(shiftName, { ...definition, sort_order });
+    });
+
+    state.definitions = next;
+    render();
+
+    // render() rebuilt the list, so put the cursor back on the row that moved.
+    if (refocus) {
+        const selector = name.replace(/["\\]/g, '\\$&');
+        viewEl.querySelector(`[data-drag-handle][data-name="${selector}"]`)?.focus();
+    }
+
+    const results = await Promise.all(
+        changes.map(({ name: shiftName, sort_order }) => data.updateDefinition(shiftName, { sort_order })),
+    );
+
+    const failure = results.find((result) => result.error);
+    if (failure) {
+        reportError('Could not save the new order', failure.error);
+        await loadDefinitions();
+    }
+}
+
+function startDrag(handle, event) {
+    const rows = shiftRows();
+    const row = handle.closest('[data-shift-row]');
+    if (!row || rows.length < 2) return;
+
+    const dragRect = row.getBoundingClientRect();
+
+    drag = {
+        name: row.dataset.name,
+        row,
+        fromIndex: rows.indexOf(row),
+        targetIndex: rows.indexOf(row),
+        startY: event.clientY,
+        dragRect,
+        // Centres are measured once, up front: rows move under the finger as the
+        // list is dragged, so re-measuring would chase its own tail.
+        others: rows
+            .filter((other) => other !== row)
+            .map((other) => {
+                const rect = other.getBoundingClientRect();
+                return { row: other, centre: rect.top + rect.height / 2 };
+            }),
+    };
+
+    row.classList.add('relative', 'z-10', 'shadow-lift', 'opacity-95');
+    row.style.transition = 'none';
+
+    window.addEventListener('pointermove', onDragMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+}
+
+function onDragMove(event) {
+    if (!drag) return;
+
+    const delta = event.clientY - drag.startY;
+    drag.row.style.transform = `translateY(${delta}px)`;
+
+    // Count the rows whose middle the dragged row has passed. That number is also
+    // the index to insert at once the row has been lifted out of the list.
+    const centre = drag.dragRect.top + drag.dragRect.height / 2 + delta;
+    let target = 0;
+    drag.others.forEach((other) => {
+        if (centre > other.centre) target += 1;
+    });
+
+    if (target === drag.targetIndex) return;
+    drag.targetIndex = target;
+
+    clearDropMarks();
+    drag.others[Math.min(target, drag.others.length - 1)]?.row.classList.add('ring-2', 'ring-blue-600');
+}
+
+function endDrag(event) {
+    if (!drag) return;
+
+    const { name, fromIndex, targetIndex, row } = drag;
+
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
+
+    row.style.transform = '';
+    row.style.transition = '';
+    row.classList.remove('relative', 'z-10', 'shadow-lift', 'opacity-95');
+    clearDropMarks();
+
+    drag = null;
+
+    // A cancelled gesture (the browser claimed the touch for a scroll) moves nothing.
+    if (event.type !== 'pointerup' || targetIndex === fromIndex) return;
+
+    applyShiftOrder(name, targetIndex);
 }
 
 /* -------------------------------------------------------------------------
@@ -456,9 +606,47 @@ viewEl.addEventListener('click', (event) => {
         case 'edit-shift':
             openShiftForm('edit', target.dataset.name);
             break;
+        case 'toggle-reorder':
+            state.reorderMode = !state.reorderMode;
+            render();
+            break;
         default:
             break;
     }
+});
+
+/* Reorder gestures. Both are no-ops unless the padlock has armed the list. */
+
+viewEl.addEventListener('pointerdown', (event) => {
+    if (!state.reorderMode || drag || event.button > 0) return;
+
+    const handle = event.target.closest('[data-drag-handle]');
+    if (!handle) return;
+
+    // Nothing to focus or select: the handle is a drag grip, not a button.
+    event.preventDefault();
+    startDrag(handle, event);
+});
+
+// Arrow keys move a shift one place at a time, so reordering is not drag-only.
+viewEl.addEventListener('keydown', (event) => {
+    if (!state.reorderMode) return;
+
+    const handle = event.target.closest?.('[data-drag-handle]');
+    if (!handle) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+
+    event.preventDefault();
+
+    const current = orderedDefinitions(state.definitions);
+    const from = current.findIndex((definition) => definition.name === handle.dataset.name);
+    if (from === -1) return;
+
+    // One place at a time, counted in the list as it looks with the row removed.
+    const to = event.key === 'ArrowUp' ? from - 1 : from + 1;
+    if (to < 0 || to > current.length - 1) return;
+
+    applyShiftOrder(handle.dataset.name, to, { refocus: true });
 });
 
 sheetRoot.addEventListener('click', (event) => {
@@ -552,7 +740,7 @@ document.addEventListener('visibilitychange', () => {
 
 if (!state.isConfigured) appErrorEl?.classList.remove('hidden');
 
-render(); // paint from the rota immediately, before any network call
+render(); // paint from the roster immediately, before any network call
 loadDefinitions();
 loadMonth();
 

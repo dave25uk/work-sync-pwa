@@ -145,7 +145,7 @@ export async function saveCustomOverride(dateKey, shiftName, start, end, isOvert
         .maybeSingle();
 }
 
-/** Drops the override so the day falls back to the generated rota. */
+/** Drops the override so the day falls back to the generated roster. */
 export async function deleteOverride(dateKey) {
     const { error } = await supabase.from('shift_overrides').delete().eq('shift_date', dateKey);
     return { error };

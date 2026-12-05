@@ -40,7 +40,8 @@ test('the Shifts screen lists every shift with its times and status', () => {
     assert.match(html, /Dave Work \(M\)/);
     assert.match(html, /06:30–13:30/);
     assert.match(html, /Work day/);
-    assert.match(html, /In rota/);
+    assert.match(html, />M</);
+    assert.match(html, /In roster/);
     assert.match(html, /Retired/);
     assert.match(html, /data-action="add-shift"/);
 });
@@ -54,6 +55,33 @@ test('each shift has an edit control, and there is a way back', () => {
 
 test('retired shifts are still listed, so they can be brought back', () => {
     assert.match(renderShifts(baseState), /Dave Work \(D1\)/);
+});
+
+test('the list is locked until the padlock is opened', () => {
+    const html = renderShifts(baseState);
+
+    assert.match(html, /data-action="toggle-reorder"[^>]*aria-pressed="false"/);
+    assert.match(html, /Unlock the shift order/);
+    // No grips, so a stray drag cannot reorder anything.
+    assert.equal(html.includes('data-drag-handle'), false);
+});
+
+test('unlocking the padlock gives every shift a drag handle', () => {
+    const html = renderShifts({ ...baseState, reorderMode: true });
+
+    assert.match(html, /data-action="toggle-reorder"[^>]*aria-pressed="true"/);
+    assert.match(html, /Lock the shift order/);
+    assert.equal((html.match(/data-drag-handle/g) ?? []).length, 2);
+    assert.match(html, /data-drag-handle data-name="Dave Work \(M\)"/);
+    // The screen says what the order is actually for.
+    assert.match(html, /order of the shift times legend/);
+});
+
+test('rows follow sort_order, which is what the legend reads', () => {
+    const html = renderShifts(baseState);
+
+    // M is sort_order 10 and D1 is 30, whatever order the rows arrived in.
+    assert.ok(html.indexOf('Dave Work (M)') < html.indexOf('Dave Work (D1)'));
 });
 
 test('a failed load explains itself and still shows the built-in list', () => {

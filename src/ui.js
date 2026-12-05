@@ -19,6 +19,18 @@ export function esc(value) {
 const svg = (paths, size = 20) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
+/** Filled dots: a stroked shape at this size turns into a smudge. */
+const GRIP_PATHS = [
+    [9, 5],
+    [15, 5],
+    [9, 12],
+    [15, 12],
+    [9, 19],
+    [15, 19],
+]
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="currentColor" stroke="none"/>`)
+    .join('');
+
 export const ICONS = {
     chevronLeft: svg('<path d="m15 18-6-6 6-6"/>'),
     chevronRight: svg('<path d="m9 18 6-6-6-6"/>'),
@@ -30,6 +42,10 @@ export const ICONS = {
     trash: svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>'),
     close: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    unlock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/>'),
+    grip: svg(GRIP_PATHS),
+    gripSm: svg(GRIP_PATHS, 14),
 };
 
 /* -------------------------------------------------------------------------

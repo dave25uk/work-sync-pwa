@@ -11,7 +11,7 @@
  * which also clears out old content-hashed bundles.
  */
 
-const VERSION = 'worksync-v4';
+const VERSION = 'worksync-v5';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE];

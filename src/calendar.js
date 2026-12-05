@@ -64,10 +64,36 @@ function syncStatusLine(state) {
     return `<span class="inline-flex items-center gap-1.5 text-slate-400"><span class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>Not synced yet</span>`;
 }
 
+/**
+ * The key for the orange dot in the grid.
+ *
+ * Only shown when the month has a day that was actually changed away from the
+ * roster: a key for something that is not on screen is just noise.
+ */
+function changedKeyLine(changedCount) {
+    if (!changedCount) return '';
+
+    return `<span class="inline-flex items-center gap-1.5 text-orange-600"><span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>Changed from roster</span>`;
+}
+
+/**
+ * True when a day no longer matches the roster.
+ *
+ * An override that repeats what the roster already says is not a change - picking
+ * the shift a day was already on leaves the grid identical - so those days stay
+ * unmarked instead of claiming an edit that changed nothing. Custom shifts are
+ * stored under their own names, which the roster never uses, so they always show.
+ */
+function differsFromRoster(override, dateKey) {
+    if (!override) return false;
+    return override.shift_name !== getPatternShift(dateKey);
+}
+
 function renderDayCell(day, year, month, state) {
     const dateKey = toDateKey(year, month, day);
     const override = state.overrides.get(dateKey);
     const shift = override ? override.shift_name : getPatternShift(dateKey);
+    const changed = differsFromRoster(override, dateKey);
     const definition = resolveDefinition(shift, state.definitions);
 
     const label = displayLabel(definition);
@@ -91,11 +117,11 @@ function renderDayCell(day, year, month, state) {
         ? `<span class="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-none text-white tabular">${day}</span>`
         : `<span class="text-[11px] font-semibold leading-none tabular ${isWeekend ? 'text-slate-600' : 'text-slate-500'}">${day}</span>`;
 
-    // Quiet on purpose: a second blue dot competed with today's badge, so this is
-    // a small grey tick that only registers once you look for it. Days that differ
-    // from the rota are spelled out in the day sheet.
-    const editedDot = override
-        ? '<span class="h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden="true"></span>'
+    // Orange, not grey: this marks a day that no longer matches the roster, and a
+    // 4px grey tick on a white cell was invisible until you already knew it was
+    // there. The key in the status row above the grid says what it means.
+    const changedDot = changed
+        ? '<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" aria-hidden="true"></span>'
         : '';
 
     const shiftChip = shift
@@ -108,16 +134,16 @@ function renderDayCell(day, year, month, state) {
         ? `<span class="mt-auto block w-full whitespace-nowrap pt-1 text-center text-[10px] font-semibold leading-none text-slate-400 tabular">${esc(startTime)}</span>`
         : '';
 
-    const aria = [accessibleFormatter.format(date), shift ? label : 'no shift', times]
+    const aria = [accessibleFormatter.format(date), shift ? label : 'no shift', times, changed ? 'changed from roster' : '']
         .filter(Boolean)
         .join(', ');
 
     return `
         <button type="button" data-action="open-day" data-date="${dateKey}" aria-label="${esc(aria)}"
             class="group flex min-h-[62px] w-full flex-col rounded-xl p-1 text-left transition duration-150 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 active:scale-[0.97] ${surface}">
-            <span class="flex items-center justify-between gap-0.5">
+            <span class="flex items-center justify-between gap-1">
                 ${dateNumber}
-                ${editedDot}
+                ${changedDot}
             </span>
             ${shiftChip}
             ${startBlock}
@@ -164,6 +190,12 @@ export function renderCalendar(state) {
         renderDayCell(index + 1, year, month, state),
     ).join('');
 
+    // Counted here, not per cell, because the key that explains the dots is drawn
+    // once - and it should only appear when there is something to explain.
+    const changedCount = [...state.overrides.entries()].filter(([dateKey, override]) =>
+        differsFromRoster(override, dateKey),
+    ).length;
+
     const weekdays = WEEKDAY_SHORT.map(
         (name, index) =>
             `<div class="text-[10px] font-semibold uppercase tracking-wider ${index >= 5 ? 'text-slate-500' : 'text-slate-400'}">${name}</div>`,
@@ -184,9 +216,12 @@ export function renderCalendar(state) {
                 <button type="button" data-action="next-month" aria-label="Next month" class="${chevron}">${ICONS.chevronRight}</button>
             </div>
 
-            <div class="mb-3 mt-1 flex h-6 items-center justify-between px-1 text-[11px] font-medium">
+            <div class="mb-3 mt-1 flex h-6 items-center justify-between gap-2 px-1 text-[11px] font-medium">
                 ${syncStatusLine(state)}
-                ${todayButton}
+                <span class="flex items-center gap-2.5">
+                    ${changedKeyLine(changedCount)}
+                    ${todayButton}
+                </span>
             </div>
 
             <div class="mb-1.5 grid grid-cols-7 gap-x-1 px-0.5 text-center" aria-hidden="true">${weekdays}</div>
@@ -235,14 +270,14 @@ export function renderPickerSheet({ dateKey, state }) {
         .map((definition) => renderShiftOption(definition, definition.name === currentShift))
         .join('');
 
-    const rotaLine = [
-        `Rota: ${esc(patternLabel)}`,
+    const rosterLine = [
+        `Roster: ${esc(patternLabel)}`,
         patternTimes ? esc(patternTimes) : '',
         override ? 'edited' : '',
     ].filter(Boolean).join(' &middot; ');
 
     const resetButton = override
-        ? `<button type="button" data-action="reset-day" class="mt-3 w-full rounded-xl bg-white py-2.5 text-[13px] font-semibold text-rose-600 ring-1 ring-inset ring-rose-200 transition hover:bg-rose-50 active:scale-[0.99]">Reset to the rota</button>`
+        ? `<button type="button" data-action="reset-day" class="mt-3 w-full rounded-xl bg-white py-2.5 text-[13px] font-semibold text-rose-600 ring-1 ring-inset ring-rose-200 transition hover:bg-rose-50 active:scale-[0.99]">Reset to the roster</button>`
         : '';
 
     const startValue = esc(formatTime(override?.custom_start_time));
@@ -252,7 +287,7 @@ export function renderPickerSheet({ dateKey, state }) {
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <h3 id="pickerTitle" class="text-[17px] font-semibold tracking-tight text-slate-900">${dayFormatter.format(date)}</h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-slate-400">${rotaLine}</p>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-400">${rosterLine}</p>
                 </div>
                 <button type="button" data-action="close-sheet" aria-label="Close" class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">${ICONS.close}</button>
             </div>

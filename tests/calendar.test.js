@@ -62,7 +62,7 @@ test('every day carries its date key and an accessible label', () => {
 
     assert.match(html, /data-date="2026-04-01"/);
     assert.match(html, /data-date="2026-04-30"/);
-    // 2 April is the anchor day of the rota, so it is 'M' with the real times.
+    // 2 April is the anchor day of the roster, so it is 'M' with the real times.
     assert.match(html, /aria-label="2 April 2026, M, 06:30–13:30"/);
 });
 
@@ -83,19 +83,42 @@ test('an all-day shift prints no time range', () => {
     const html = renderCalendar(makeState(overrides));
     const cell = html.slice(html.indexOf('data-date="2026-04-05"'));
 
-    assert.match(cell.slice(0, 400), /aria-label="5 April 2026, AL"/);
+    assert.match(cell.slice(0, 400), /aria-label="5 April 2026, AL, changed from roster"/);
     assert.equal(cell.slice(0, 400).includes('06:30'), false);
 });
 
-test('an override is shown, and marked as edited', () => {
+test('an override is shown, and marked as changed', () => {
     const overrides = new Map([
         ['2026-04-05', { shift_date: '2026-04-05', shift_name: 'Annual Leave' }],
     ]);
     const html = renderCalendar(makeState(overrides));
 
-    assert.match(html, /aria-label="5 April 2026, AL"/);
-    // The quiet "edited" marker only appears on the overridden day.
-    assert.equal((html.match(/bg-slate-400" aria-hidden="true"/g) ?? []).length, 1);
+    assert.match(html, /aria-label="5 April 2026, AL, changed from roster"/);
+    // One orange dot, on the one day that left the roster.
+    assert.equal((html.match(/bg-orange-500" aria-hidden="true"/g) ?? []).length, 1);
+});
+
+test('the orange dot only marks days that really left the roster', () => {
+    // 2 April is already 'Dave Work (M)' in the 9-day cycle, so re-picking it
+    // changes nothing and must not be flagged as an edit.
+    const same = new Map([
+        ['2026-04-02', { shift_date: '2026-04-02', shift_name: 'Dave Work (M)' }],
+    ]);
+    const html = renderCalendar(makeState(same));
+
+    assert.equal(html.includes('bg-orange-500'), false);
+    assert.equal(html.includes('Changed from roster'), false);
+});
+
+test('a changed month explains the orange dot above the grid', () => {
+    const overrides = new Map([
+        ['2026-04-05', { shift_date: '2026-04-05', shift_name: 'Annual Leave' }],
+    ]);
+    const html = renderCalendar(makeState(overrides));
+
+    assert.match(html, /Changed from roster/);
+    // Next to the sync status, not buried in the legend under the grid.
+    assert.ok(html.indexOf('Changed from roster') < html.indexOf('Shift times'));
 });
 
 test('a month cell prints only the start time, so it cannot wrap', () => {
@@ -151,7 +174,7 @@ test('the Off shift is spelled out, not drawn as a lone dash', () => {
     const cell = html.slice(start, html.indexOf('</button>', start));
 
     assert.match(cell, />Off</);
-    assert.match(cell, /aria-label="6 April 2026, Off"/);
+    assert.match(cell, /aria-label="6 April 2026, Off, changed from roster"/);
 });
 
 test('shift labels are escaped before they reach the DOM', () => {
@@ -177,7 +200,7 @@ test('the day sheet offers every selectable shift and the custom times form', ()
     assert.match(sheet, /id="customEnd"/);
     assert.match(sheet, /id="isOvertime"/);
     // Nothing to reset on a day that has no override.
-    assert.equal(sheet.includes('Reset to the rota'), false);
+    assert.equal(sheet.includes('Reset to the roster'), false);
 });
 
 test('the day sheet marks the current shift and offers a reset once edited', () => {
@@ -187,7 +210,7 @@ test('the day sheet marks the current shift and offers a reset once edited', () 
     const sheet = renderPickerSheet({ dateKey: '2026-04-05', state: makeState(overrides) });
 
     assert.match(sheet, /data-shift="Annual Leave" aria-pressed="true"/);
-    assert.match(sheet, /Reset to the rota/);
+    assert.match(sheet, /Reset to the roster/);
     assert.match(sheet, /edited/);
 });
 

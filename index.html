@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>WorkSync</title>
-    <meta name="description" content="Rota calendar for your shift pattern, with iCloud calendar sync.">
+    <meta name="description" content="Roster calendar for your shift pattern, with iCloud calendar sync.">
     <meta name="theme-color" content="#2563eb">
 
     <link rel="manifest" href="/manifest.webmanifest">
@@ -20,7 +20,7 @@
 
     <noscript>
         <p class="m-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm font-bold text-red-700">
-            WorkSync needs JavaScript enabled to show your rota.
+            WorkSync needs JavaScript enabled to show your roster.
         </p>
     </noscript>
 
@@ -37,7 +37,7 @@
                     </span>
                     <span class="leading-none">
                         <span class="block text-[15px] font-semibold tracking-tight text-slate-900">WorkSync</span>
-                        <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">Rota</span>
+                        <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">Roster</span>
                     </span>
                 </a>
 
@@ -64,7 +64,7 @@
         <p id="appError" class="hidden m-3 rounded-2xl border border-red-100 bg-red-50 p-3 text-[12px] font-semibold leading-relaxed text-red-700" role="alert">
             Supabase credentials are missing. Add <code>VITE_SUPABASE_URL</code> and
             <code>VITE_SUPABASE_ANON_KEY</code> to your <code>.env</code> file and rebuild.
-            The rota below is read-only until then.
+            The roster below is read-only until then.
         </p>
 
         <main id="view" class="flex-1 px-3 pb-12 pt-4"></main>

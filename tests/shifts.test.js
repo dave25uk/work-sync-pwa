@@ -25,11 +25,11 @@ function dateKeyFromMs(ms) {
     return `${date.getUTCFullYear()}-${month}-${day}`;
 }
 
-test('the anchor date is the first day of the rota', () => {
+test('the anchor date is the first day of the roster', () => {
     assert.equal(getPatternShift(ANCHOR_DATE), PATTERN[0]);
 });
 
-test('the rota repeats every 9 days', () => {
+test('the roster repeats every 9 days', () => {
     const anchorMs = Date.UTC(2026, 3, 2);
 
     for (let offset = 0; offset < PATTERN.length; offset += 1) {
@@ -49,11 +49,11 @@ test('three years of dates match a pure-UTC 9-day cycle (DST-safe)', () => {
         const diffDays = Math.round((ms - anchorMs) / MS_PER_DAY);
         const expected = PATTERN[((diffDays % 9) + 9) % 9];
 
-        assert.equal(getPatternShift(key), expected, `rota mismatch on ${key}`);
+        assert.equal(getPatternShift(key), expected, `roster mismatch on ${key}`);
     }
 });
 
-test('dates either side of UK daylight-saving changes keep the rota continuous', () => {
+test('dates either side of UK daylight-saving changes keep the roster continuous', () => {
     // Hand-checked against the 9-day cycle (anchor 2026-04-02 = 'Dave Work (M)').
     assert.equal(getPatternShift('2026-03-29'), 'Dave Work (A)'); // clocks go forward
     assert.equal(getPatternShift('2026-10-25'), null); // clocks go back
